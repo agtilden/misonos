@@ -1,4 +1,4 @@
-import { needsTranscode } from "./formats.js";
+import { needsTranscode, type AudioFormat } from "./formats.js";
 import { nearestMp3Bitrate } from "./mp3.js";
 import type { SubsonicSong } from "./subsonic.js";
 
@@ -27,7 +27,7 @@ export interface StreamPlan {
 // start becomes a `timeOffset` on the transcode, whole seconds, plus the bytes to
 // skip from there to reach the start.
 export function planStream(
-  song: Pick<SubsonicSong, "id" | "suffix" | "duration" | "bitRate">,
+  song: AudioFormat & Pick<SubsonicSong, "id" | "duration" | "bitRate">,
   options: { transcodeFormat: string; maxBitRate: number; kbps?: number },
   rangeHeader?: string
 ): StreamPlan {

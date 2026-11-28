@@ -11,6 +11,7 @@ const SONGS: Record<string, object> = {
   op: { id: "op", title: "Opus song", suffix: "opus", duration: 200, bitRate: 330 },
   // Navidrome's bitRate for this one predicts 128 kbps, but the transcode says 320.
   lo: { id: "lo", title: "Mislabelled", suffix: "opus", duration: 200, bitRate: 130 },
+  hi: { id: "hi", title: "Hi-res", suffix: "flac", duration: 200, bitRate: 2900, samplingRate: 96000, bitDepth: 24 },
   mp: { id: "mp", title: "MP3 song", suffix: "mp3", duration: 200, size: 5000 }
 };
 
@@ -141,6 +142,28 @@ describe("/stream", () => {
     expect(response.headers.get("content-range")).toBe(`bytes 1600000-1600009/${201 * 40_000 + TAG_ALLOWANCE}`);
     expect((await response.arrayBuffer()).byteLength).toBe(10);
     expect(streamCalls().map((url) => url.searchParams.get("timeOffset"))).toEqual(["100", "40"]);
+  });
+
+  it("probes the bitrate before refusing a first seek past the predicted end", async () => {
+    // Predicted 128 kbps makes the file 3,232,384 bytes; at the real 320 kbps it's 8,056,384.
+    const response = await realFetch(`${base}/stream?id=lo`, { headers: { range: "bytes=4000000-4000009" } });
+    expect(response.status).toBe(206);
+    expect(response.headers.get("content-range")).toBe(`bytes 4000000-4000009/${201 * 40_000 + TAG_ALLOWANCE}`);
+    expect((await response.arrayBuffer()).byteLength).toBe(10);
+    expect(streamCalls().map((url) => url.searchParams.get("timeOffset"))).toEqual([null, "100"]);
+  });
+
+  it("refuses a range past the real end once the bitrate is confirmed", async () => {
+    await (await realFetch(`${base}/stream?id=lo`, { headers: { range: "bytes=0-9" } })).arrayBuffer();
+    const response = await realFetch(`${base}/stream?id=lo`, { headers: { range: "bytes=8056384-" } });
+    expect(response.status).toBe(416);
+    expect(response.headers.get("content-range")).toBe(`bytes */${201 * 40_000 + TAG_ALLOWANCE}`);
+  });
+
+  it("transcodes a FLAC whose sample rate Sonos can't play", async () => {
+    const response = await realFetch(`${base}/stream?id=hi`, { method: "HEAD" });
+    expect(response.headers.get("content-type")).toBe("audio/mpeg");
+    expect(response.headers.get("content-length")).toBe(String(201 * 40_000 + TAG_ALLOWANCE));
   });
 
   it("cuts a transcode that runs long at the length it advertised", async () => {

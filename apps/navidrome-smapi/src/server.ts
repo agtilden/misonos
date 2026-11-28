@@ -4,7 +4,7 @@ import { pipeline } from "node:stream/promises";
 import { NavidromeBrowser } from "./browse.js";
 import { serverFromConfig, type NavidromeConfig } from "./config.js";
 import { encodeId } from "./ids.js";
-import { mp3Bitrate } from "./mp3.js";
+import { mp3Bitrate, nearestMp3Bitrate } from "./mp3.js";
 import { exactly, planStream, sameTranscode, skipBytes, type SizedResponse, type StreamPlan } from "./stream.js";
 import { SubsonicClient, type SubsonicSong } from "./subsonic.js";
 
@@ -34,8 +34,8 @@ export function createServer(config: NavidromeConfig): http.Server {
   // with the real figure even where the prediction from the song's bitrate is off.
   const bitrates = new Map<string, number>();
 
-  // A CBR MP3 transcode, sized by `plan`. HEAD and unsatisfiable ranges are answered
-  // without starting a transcode.
+  // A CBR MP3 transcode, sized by `plan`. HEAD is answered without starting a transcode,
+  // and so is a range that is certainly unsatisfiable.
   const serveTranscode = async (
     request: http.IncomingMessage,
     response: http.ServerResponse,
@@ -43,9 +43,15 @@ export function createServer(config: NavidromeConfig): http.Server {
     song: SubsonicSong,
     plan: StreamPlan & { sized: SizedResponse }
   ): Promise<void> => {
-    if (plan.sized.status === 416) return unsatisfiable(response, plan.sized.total);
     let sized = plan.sized;
-    if (request.method === "HEAD") {
+    if (sized.status === 416) {
+      // A predicted bitrate can undersize the file, so a range past its end may still be
+      // a valid seek. Refuse outright only once the bitrate is confirmed, or where the
+      // range lies past the largest the transcode can be; otherwise probe it first.
+      const ceiling = planStream(song, { ...config, kbps: nearestMp3Bitrate(config.maxBitRate) }, request.headers.range);
+      const confirmed = bitrates.has(song.id) || ceiling.sized?.status !== 206;
+      if (confirmed || request.method === "HEAD") return unsatisfiable(response, sized.total);
+    } else if (request.method === "HEAD") {
       response.writeHead(sized.status, sizedHeaders(sized));
       response.end();
       return;
@@ -59,15 +65,17 @@ export function createServer(config: NavidromeConfig): http.Server {
       // started at the wrong place: start it again there before sending anything.
       const replanned = planStream(song, { ...config, kbps: transcode.kbps }, request.headers.range);
       if (replanned.sized) {
-        const moved = !sameTranscode(replanned.params, plan.params);
-        if (moved || replanned.sized.status === 416) await transcode.reader.cancel().catch(() => undefined);
-        if (replanned.sized.status === 416) return unsatisfiable(response, replanned.sized.total);
-        if (moved) {
+        sized = replanned.sized;
+        if (sized.status !== 416 && !sameTranscode(replanned.params, plan.params)) {
+          await transcode.reader.cancel().catch(() => undefined);
           transcode = await startTranscode(request, response, client, replanned.params);
           if (!transcode) return;
         }
-        sized = replanned.sized;
       }
+    }
+    if (sized.status === 416) {
+      await transcode.reader.cancel().catch(() => undefined);
+      return unsatisfiable(response, sized.total);
     }
     response.writeHead(sized.status, sizedHeaders(sized));
     const chunks = skipBytes(upstreamChunks(transcode.reader, transcode.buffered), sized.skip);

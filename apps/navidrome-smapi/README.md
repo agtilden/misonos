@@ -5,9 +5,11 @@ server that speaks the Subsonic API (Gonic, Airsonic, …). Browse and search co
 from the Subsonic JSON API; the bridge stream-proxies each track to Sonos like
 every other source, so nothing has to be registered on the speakers.
 
-Sonos can't decode **Opus** (or Opus-in-Ogg). Those files are transcoded by the
-server on the fly — to MP3 at 320 kbps by default — while MP3, FLAC, AAC/ALAC,
-WAV and AIFF stream untouched.
+Sonos can't decode **Opus** (or Opus-in-Ogg), nor anything above 48 kHz or 24 bits.
+Those files are transcoded by the server on the fly — to MP3 at 320 kbps by
+default — while other MP3, FLAC, AAC/ALAC, WAV and AIFF files stream untouched.
+(High-resolution files are spotted by the sample rate and bit depth the server
+reports, an OpenSubsonic extension; servers without it are judged by file type.)
 
 ## Endpoints (JSON, consumed by the bridge)
 
@@ -29,7 +31,7 @@ not at Navidrome.
 |-----|---------|-------|
 | `MISONOS_NAVIDROME_SERVER_URL` | — | e.g. `http://127.0.0.1:4533`; required |
 | `MISONOS_NAVIDROME_USER` / `MISONOS_NAVIDROME_PASSWORD` | — | required; a dedicated non-admin user is enough |
-| `MISONOS_NAVIDROME_PUBLIC_URL` | Host header | base URL the **speakers** use for cover art — set to `http://<lan-ip>:4325` under Docker |
+| `MISONOS_NAVIDROME_PUBLIC_URL` | Host header | optional: base URL for this service's stream and art links. Left unset they're loopback, and the bridge proxies cover art to the speakers; set `http://<lan-ip>:4325` to have speakers load art from here directly |
 | `MISONOS_NAVIDROME_PORT` | `4325` | HTTP port |
 | `MISONOS_NAVIDROME_TRANSCODE_FORMAT` | `mp3` | target for non-native files; must be a transcoding your server has |
 | `MISONOS_NAVIDROME_MAX_BITRATE` | `320` | kbps for transcoded files |

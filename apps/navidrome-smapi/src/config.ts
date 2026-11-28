@@ -6,9 +6,10 @@ export interface NavidromeConfig {
   serverUrl?: string;
   username?: string;
   password?: string;
-  // Base URL this service advertises for its own /stream and /art endpoints. The
-  // speakers fetch cover art from it directly, so under Docker it must be the
-  // host's LAN address. Defaults to the Host header the bridge called us on.
+  // Base URL this service advertises for its own /stream and /art endpoints.
+  // Defaults to the Host header the bridge called us on — usually loopback, which
+  // the bridge proxies for the speakers. Set a LAN address to have them load cover
+  // art from here directly.
   publicUrl?: string;
   // Target codec + bitrate when a file isn't natively playable on Sonos (Opus, …).
   transcodeFormat: string;

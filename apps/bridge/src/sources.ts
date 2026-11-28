@@ -25,6 +25,21 @@ function bridgeArtUrl(sourceId: string, item: SourceBrowseItem): string | undefi
   return native;
 }
 
+// Art a speaker loads itself must be reachable from the LAN. Source services answer
+// with URLs on the address the bridge reached them at — loopback by default — so
+// those go through the bridge's own art proxy at `bridgeBase`, its LAN address.
+export function speakerArtUrl(uri: string | undefined, bridgeBase: string): string | undefined {
+  if (!uri) return undefined;
+  let hostname: string;
+  try {
+    hostname = new URL(uri).hostname;
+  } catch {
+    return uri;
+  }
+  const loopback = hostname === "localhost" || hostname === "[::1]" || /^127\./.test(hostname);
+  return loopback ? `${bridgeBase}/api/art?u=${encodeURIComponent(uri)}` : uri;
+}
+
 const DEFAULT_SOURCES: SourceConfig[] = [
   { id: "grateful-dead-archive", baseUrl: process.env.MISONOS_GRATEFUL_URL ?? "http://127.0.0.1:4319" },
   { id: "phish-in", baseUrl: process.env.MISONOS_PHISH_URL ?? "http://127.0.0.1:4320" },

@@ -15,6 +15,14 @@ describe("formats", () => {
     expect(needsTranscode({})).toBe(true);
   });
 
+  it("transcodes native files beyond what Sonos plays", () => {
+    expect(needsTranscode({ suffix: "flac", samplingRate: 44_100, bitDepth: 16 })).toBe(false);
+    expect(needsTranscode({ suffix: "flac", samplingRate: 48_000, bitDepth: 24 })).toBe(false);
+    expect(needsTranscode({ suffix: "flac", samplingRate: 96_000, bitDepth: 24 })).toBe(true);
+    expect(needsTranscode({ suffix: "wav", samplingRate: 44_100, bitDepth: 32 })).toBe(true);
+    expect(streamMime({ suffix: "flac", samplingRate: 192_000 }, "mp3")).toBe("audio/mpeg");
+  });
+
   it("reports the mime the speaker will actually receive", () => {
     expect(streamMime({ suffix: "opus", contentType: "audio/ogg" }, "mp3")).toBe("audio/mpeg");
     expect(streamMime({ suffix: "flac", contentType: "audio/x-flac" }, "mp3")).toBe("audio/flac");

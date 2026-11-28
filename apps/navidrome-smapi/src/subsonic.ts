@@ -24,6 +24,9 @@ export interface SubsonicSong {
   suffix?: string;
   contentType?: string;
   coverArt?: string;
+  // OpenSubsonic extensions (Navidrome sends them); absent on plain Subsonic servers.
+  samplingRate?: number; // Hz
+  bitDepth?: number;
 }
 
 export interface SubsonicAlbum {
