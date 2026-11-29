@@ -1,5 +1,6 @@
 import type { Alarm, AlarmInput, BridgeEvent, BridgeSnapshot, BrowseResult, CustomServicePresetView, EqPayload, EqPreset, EqState, Favorite, MusicServiceDiscovery, NowPlaying, PlaybackMode, Playlist, PlaylistItem, Preference, QueueItem, RecentlyPlayedItem, RecentlyViewedItem, RecentQueue, RegisterCustomServiceResult, RepeatMode, SonosAccountsResponse, SonosDeviceInfo, SonosGroup, SonosZone, SourceBrowseResponse, SourceDescriptor, SourceItemKind, TransportAction, VolumePayload, VolumeState } from "@misonos/sonos-protocol";
 import { apiUrl } from "./servers.js";
+import { noteServerTime } from "./serverClock.js";
 
 export interface AddPlaylistItemInput {
   id: string;
@@ -36,6 +37,10 @@ async function request<T>(path: string, init?: RequestInit, timeoutMs?: number):
     }
     throw error;
   }
+  // The bridge's clock, for counting on a playing song's position (see serverClock.ts).
+  // Unreadable cross-origin, where the event stream's stamps cover it.
+  const sentAt = response.headers.get("date");
+  if (sentAt) noteServerTime(Date.parse(sentAt));
   if (!response.ok) {
     const body = await response.json().catch(() => ({}));
     throw new Error(body.error ?? `Request failed: ${response.status}`);
@@ -253,7 +258,11 @@ export interface SourceIconMeta {
 
 export function subscribeBridgeEvents(onEvent: (event: BridgeEvent) => void, onError: () => void): () => void {
   const source = new EventSource(apiUrl("/api/events"));
-  const handler = (message: MessageEvent<string>) => onEvent(JSON.parse(message.data) as BridgeEvent);
+  const handler = (message: MessageEvent<string>) => {
+    const event = JSON.parse(message.data) as BridgeEvent;
+    if (event.at) noteServerTime(Date.parse(event.at));
+    onEvent(event);
+  };
   source.addEventListener("snapshot", handler as EventListener);
   source.addEventListener("now-playing", handler as EventListener);
   source.addEventListener("error", handler as EventListener);

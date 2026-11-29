@@ -4,6 +4,7 @@ import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRe
 import type { BridgeSnapshot, EqPayload, EqPreset, EqPresetValues, EqState, Favorite, NowPlaying, PlaybackState, QueueItem, RepeatMode, SonosGroup, SonosZone, SourceBrowseItem, TransportAction, VolumeState } from "@misonos/sonos-protocol";
 import { BUILT_IN_EQ_PRESETS } from "@misonos/sonos-protocol";
 import { artSrc, bridgeApi, subscribeBridgeEvents } from "./api.js";
+import { serverNow } from "./serverClock.js";
 import { apiUrl } from "./servers.js";
 import { AddToPlaylistModal } from "./AddToPlaylistModal.js";
 import { Alarms } from "./Alarms.js";
@@ -1113,7 +1114,7 @@ export function App() {
             const base = parseSonosTime(nowPlaying?.position);
             if (nowPlaying?.state !== "PLAYING") return base;
             const updatedAt = nowPlaying?.updatedAt ? Date.parse(nowPlaying.updatedAt) : NaN;
-            return base + (Number.isFinite(updatedAt) ? Math.max(0, (Date.now() - updatedAt) / 1000) : 0);
+            return base + (Number.isFinite(updatedAt) ? Math.max(0, (serverNow() - updatedAt) / 1000) : 0);
           }}
           isLive={isLiveStream}
           isPlaying={effectivePlaying}
@@ -3166,7 +3167,7 @@ function playbackProgressFromNowPlaying(nowPlaying: NowPlaying | null, tick: num
   const durationSeconds = parseSonosTime(nowPlaying?.duration);
   const updatedAt = nowPlaying?.updatedAt ? Date.parse(nowPlaying.updatedAt) : Number.NaN;
   const elapsedSinceUpdate = nowPlaying?.state === "PLAYING" && Number.isFinite(updatedAt)
-    ? Math.max(0, Math.floor((tick - updatedAt) / 1000))
+    ? Math.max(0, Math.floor((serverNow(tick) - updatedAt) / 1000))
     : 0;
   const livePosition = durationSeconds
     ? Math.min(durationSeconds, positionSeconds + elapsedSinceUpdate)
