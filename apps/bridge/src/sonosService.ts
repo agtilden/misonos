@@ -4,7 +4,7 @@ import { discoverSsdp } from "./ssdp.js";
 import { callSoap, SonosSoapError, type ServiceType } from "./sonosSoap.js";
 import { fetchDeviceInfo } from "./deviceInfo.js";
 import type { PlaybackMode, SonosDeviceInfo, SourceBrowseResponse, SourceDescriptor, SourceTrackInfo } from "@misonos/sonos-protocol";
-import { browseSource, fetchTrack, listSources, searchSource, sourceAuthClearCookies, sourceAuthSetCookies, sourceAuthStatus, sourcePin, sourceSubscriptions } from "./sources.js";
+import { browseSource, fetchTrack, listSources, searchSource, sourceAuthClearCookies, speakerArtUrl, sourceAuthSetCookies, sourceAuthStatus, sourcePin, sourceSubscriptions } from "./sources.js";
 import {
   buildServiceUri,
   detectLanIp,
@@ -787,11 +787,13 @@ export class SonosService {
     // so on S2 we route those sources through the stream proxy like every other
     // source: full metadata in Now Playing, and no registration required.
     const coordinatorIsS2 = coordinator.swGen === 2;
-    const queueItems = tracks.map((track, index) => {
+    const bridgeBase = `http://${bridgeHost}:${this.config.port}`;
+    const queueItems = tracks.map((rawTrack, index) => {
       const ref = refs[index];
+      const track = { ...rawTrack, albumArtUri: speakerArtUrl(rawTrack.albumArtUri, bridgeBase) };
       const ext = extensionForMime(track.mimeType);
       const titleSlug = urlSafeSlug(track.title);
-      const proxyUrl = `http://${bridgeHost}:${this.config.port}/api/stream/${encodeURIComponent(ref.sourceId)}/${encodeURIComponent(ref.trackId)}/${titleSlug}${ext}`;
+      const proxyUrl = `${bridgeBase}/api/stream/${encodeURIComponent(ref.sourceId)}/${encodeURIComponent(ref.trackId)}/${titleSlug}${ext}`;
       // For sources registered as a Sonos SMAPI custom service (sid 240 by
       // default), use an x-sonos-http URI so Sonos calls our SMAPI endpoint
       // for the actual URL + metadata. Required for non-mp3 streams
