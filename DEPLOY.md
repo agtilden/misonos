@@ -182,4 +182,4 @@ only while editing code.
 | lma      | 4322            | bridge (Live Music Archive)      |
 | podcasts | 4323            | bridge (RSS podcasts)            |
 | tunein   | 4324            | bridge (TuneIn internet radio)   |
-| navidrome | 4325           | bridge + Sonos speakers (art)    |
+| navidrome | 4325           | bridge (Navidrome / Subsonic)    |

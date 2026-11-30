@@ -134,7 +134,6 @@ RUN_SH="$APP/Contents/Resources/run.sh"
   echo "export PATH=\"$NODE_BIN_DIR:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin\""
   if [ -n "$HOST" ]; then
     echo "export MISONOS_BRIDGE_PUBLIC_HOST=$HOST"
-    echo "export MISONOS_NAVIDROME_PUBLIC_URL=http://$HOST:4325"
   fi
   echo "cd \"$REPO\" || exit 1"
   echo 'LOG="$HOME/Library/Logs"'
